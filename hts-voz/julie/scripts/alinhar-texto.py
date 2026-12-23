@@ -1,18 +1,37 @@
 #!/usr/bin/env python3
-import csv, json, os, sys
+"""v2: keep only aligned clips whose mono label starts with a real pause
+(>=0.12s) and a first phoneme >=0.04s; drop alignment starting in speech
+(cut-start teacher). Report effective hours."""
+import collections, csv, json, os, sys
 from xml.etree.ElementTree import Element, SubElement, tostring
-voice=sys.argv[1]; BASE=f"/home/hatch/workspace/hts-voz/julie"
+voice=sys.argv[1]; BASE="/home/hatch/workspace/hts-voz/julie"
 rows=list(csv.DictReader(open(os.path.join(BASE,"selecao.csv"),encoding="utf-8"),delimiter="|"))
 mapping=json.load(open(os.path.join(BASE,"treino","file_name_mapping.json")))
-mono=sorted(f[:-4] for f in os.listdir(os.path.join(BASE,"treino","data","labels","mono")) if f.endswith(".lab"))
-aligned=[mapping[n] for n in mono]; by_id={r["id"]:r for r in rows}
+mono_dir=os.path.join(BASE,"treino","data","labels","mono")
+kept=[]; rej=collections.Counter()
+for name in sorted(mapping):
+    lab=os.path.join(mono_dir,name+".lab")
+    if not os.path.exists(lab): rej["sem_alinhamento"]+=1; continue
+    segs=[]
+    for line in open(lab):
+        p=line.split()
+        if len(p)>=3: segs.append((int(p[0]),int(p[1]),p[2]))
+    if not segs or segs[0][2]!="pau": rej["sem_pau_inicial"]+=1; continue
+    pau=(segs[0][1]-segs[0][0])/1e7
+    if pau<0.12: rej["pau_curto"]+=1; continue
+    if len(segs)<2: rej["curto"]+=1; continue
+    first=(segs[1][1]-segs[1][0])/1e7
+    if first<0.04: rej["primeiro_fonema_curto"]+=1; continue
+    kept.append(mapping[name])
+by_id={r["id"]:r for r in rows}
 root=Element("speak"); root.attrib["xml:lang"]="pt-BR"
-for cid in aligned:
+for cid in kept:
     s=SubElement(root,"s"); s.attrib["{http://www.w3.org/XML/1998/namespace}id"]=cid; s.text=by_id[cid]["text"]
 open(os.path.join(BASE,"text-aligned.ssml"),"wb").write(tostring(root,encoding="UTF-8"))
 cfgp=os.path.join(BASE,"treino","training.cfg"); cfg=json.load(open(cfgp))
 cfg["text"]=os.path.join(BASE,"text-aligned.ssml"); json.dump(cfg,open(cfgp,"w"),indent=2,sort_keys=True)
-hours=sum(float(by_id[c]["duration"]) for c in aligned)/3600
-print(f"aligned {len(aligned)}/{len(rows)} {100*len(aligned)/len(rows):.1f}% {hours:.2f}h")
-json.dump({"aligned":len(aligned),"total":len(rows),"aligned_hours":round(hours,2)},
+hours=sum(float(by_id[c]["duration"]) for c in kept)/3600
+print(f"aligned-kept {len(kept)}/{len(rows)} {hours:.3f}h rejected {dict(rej)}")
+json.dump({"aligned":len(kept),"total":len(rows),"aligned_hours":round(hours,3),
+           "rejected":dict(rej)},
           open(os.path.join(BASE,"alinhamento-stats.json"),"w"),indent=2)
