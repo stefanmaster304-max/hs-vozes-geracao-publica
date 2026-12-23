@@ -30,7 +30,7 @@ for r in rows:
     if r["cer"] > 0.08: rej["cer"] += 1; continue
     if not first_ok2(r): rej["primeira_palavra"] += 1; continue
     if r["pico"] >= 0.99: rej["pico"] += 1; continue
-    if not (2.5 <= r["duracao_s"] <= 8):  # 1.8 killed segment HERest alpha-prune rej["duracao"] += 1; continue
+    if not (2.5 <= r["duracao_s"] <= 8): rej["duracao"] += 1; continue
     if not (175 <= r["f0_hz"] <= 290): rej["f0"] += 1; continue
     if r["id"] not in trans: rej["sem_transcricao"] += 1; continue
     r = dict(r, phonemes=trans[r["id"]]); cand.append(r)
