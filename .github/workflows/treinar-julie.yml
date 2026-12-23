@@ -33,6 +33,10 @@ jobs:
           tar -xf /tmp/corpus.tar -C hts-voz/julie/
           ls hts-voz/julie/corpus-raw | wc -l
           shred -u /tmp/corpus.tar /tmp/corpus.tar.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 \
+            -in hts-voz/julie/medicoes.jsonl.enc \
+            -out hts-voz/julie/medicoes.jsonl -pass env:JULIE_REF_PASS
+          wc -l hts-voz/julie/medicoes.jsonl
       - name: Medir, selecionar e treinar (fase 1)
         run: bash hts-voz/julie/scripts/pipeline-actions.sh julie 1 200
       - name: Checkpoint criptografado
