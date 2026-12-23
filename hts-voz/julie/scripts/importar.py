@@ -17,7 +17,7 @@ for i,r in enumerate(rows,1):
     fl=sr//100; n=len(x)//fl
     rms=np.sqrt(np.mean(x[:n*fl].reshape(n,fl)**2,axis=1)+1e-12)
     db=20*np.log10(rms/rms.max()); voiced=np.where(db>-40)[0]
-    start=max(0,voiced[0]*fl-int(0.35*sr)); end=min(len(x),(voiced[-1]+1)*fl+int(0.35*sr))  # v2: keep 350ms silence
+    start=max(0,voiced[0]*fl-int(0.2*sr)); end=min(len(x),(voiced[-1]+1)*fl+int(0.2*sr))  # v2: keep 350ms silence
     y=x[start:end]; y=y-y.mean()
     peak=np.abs(y).max()
     if peak>0.99: y*=0.99/peak
