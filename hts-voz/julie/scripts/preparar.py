@@ -32,7 +32,7 @@ for i,r in enumerate(rows,1):
     out=f"RHVoice_{voice}_{i:04d}"; mapping[out]=r["id"]
     dst=os.path.join(BASE,"wav-src",r["id"]+".wav")
     if not os.path.exists(dst):
-        # Anti-cut safeguard: pad 250 ms digital silence at both ends so the
+        # Anti-cut safeguard v2: pad 400 ms digital silence at both ends so the
         # pause label never learns speech (clips start in loud speech).
         import numpy as np
         from scipy.io import wavfile
@@ -42,7 +42,7 @@ for i,r in enumerate(rows,1):
         else:
             sr,x=wavfile.read(r["path"])
         if x.ndim>1: x=x[:,0]
-        pad=np.zeros(int(0.25*sr),dtype=x.dtype)
+        pad=np.zeros(int(0.40*sr),dtype=x.dtype)
         wavfile.write(dst,sr,np.concatenate([pad,x,pad]))
 mk=os.path.join(TREINO,"data","Makefile")
 if os.path.exists(mk):
