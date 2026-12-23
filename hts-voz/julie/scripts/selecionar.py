@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""Select Julie clips v2 (anti-cut strict, Jardel heard cut starts in v1):
-CER<=0.08, hyp word count == ref, first TWO words exact (article a/o
-confusion rescued), peak<0.99, 1.8<=dur<=8, F0 175-290, greedy coverage."""
-import csv, collections, glob, json, math, os, re, unicodedata
+"""Select ~2.0h Julie clips: CER<=0.10, first word intact (anti-cut),
+peak<0.99, 2.5<=dur<=8, F0 175-290, greedy phonetic coverage (Beatriz method)."""
+import csv, collections, glob, json, math, os
 ROOT = "/home/hatch/workspace/hts-voz"; BASE = os.path.join(ROOT, "julie")
 _by_id = {}
 for _p in glob.glob(os.path.join(BASE, "medicoes*.jsonl")):
@@ -13,22 +12,10 @@ raw_h = sum(r["duracao_s"] for r in rows) / 3600
 all_rows = list(csv.DictReader(open(os.path.join(ROOT, "selecionadas", "metadata.csv"), encoding="utf-8"), delimiter="|"))
 lines = open(os.path.join(ROOT, "canora", "scripts", "transcricoes.txt"), encoding="utf-8").read().splitlines()
 trans = {r["id"]: line.split() for r, line in zip(sorted(all_rows, key=lambda r: r["id"]), lines)}
-
-def _norm(s):
-    s = unicodedata.normalize("NFKD", s.lower())
-    s = "".join(c for c in s if not unicodedata.combining(c))
-    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]", " ", s)).strip()
-_ART = {"a","o","as","os","um","uma","uns","umas"}
-def first_ok2(r):
-    ref = _norm(r["texto"]).split(); hyp = _norm(r.get("hyp","")).split()
-    if not ref or len(hyp) != len(ref): return False
-    if not (ref[0] == hyp[0] or (ref[0] in _ART and hyp[0] in _ART)): return False
-    if len(ref) > 1 and ref[1] != hyp[1]: return False
-    return True
 cand, rej = [], collections.Counter()
 for r in rows:
-    if r["cer"] > 0.08: rej["cer"] += 1; continue
-    if not first_ok2(r): rej["primeira_palavra"] += 1; continue
+    if r["cer"] > 0.10: rej["cer"] += 1; continue
+    if not r["primeira_ok"]: rej["primeira_palavra"] += 1; continue
     if r["pico"] >= 0.99: rej["pico"] += 1; continue
     if not (2.5 <= r["duracao_s"] <= 8): rej["duracao"] += 1; continue
     if not (175 <= r["f0_hz"] <= 290): rej["f0"] += 1; continue
