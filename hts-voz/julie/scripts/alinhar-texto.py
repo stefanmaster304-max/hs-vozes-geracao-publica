@@ -22,6 +22,9 @@ for name in sorted(mapping):
     if len(segs)<2: rej["curto"]+=1; continue
     first=(segs[1][1]-segs[1][0])/1e7
     if first<0.04: rej["primeiro_fonema_curto"]+=1; continue
+    durs=[(b-a)/1e7 for a,b,lab in segs[1:-1] if lab!="pau"]
+    if durs and sum(1 for d in durs if d<0.03)/len(durs)>0.20:
+        rej["muitos_fonemas_curtos"]+=1; continue
     kept.append(mapping[name])
 by_id={r["id"]:r for r in rows}
 root=Element("speak"); root.attrib["xml:lang"]="pt-BR"
