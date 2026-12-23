@@ -12,19 +12,21 @@ kept=[]; rej=collections.Counter()
 for name in sorted(mapping):
     lab=os.path.join(mono_dir,name+".lab")
     if not os.path.exists(lab): rej["sem_alinhamento"]+=1; continue
+    def drop(reason):
+        rej[reason]+=1; os.remove(lab)
     segs=[]
     for line in open(lab):
         p=line.split()
         if len(p)>=3: segs.append((int(p[0]),int(p[1]),p[2]))
-    if not segs or segs[0][2]!="pau": rej["sem_pau_inicial"]+=1; continue
+    if not segs or segs[0][2]!="pau": drop("sem_pau_inicial"); continue
     pau=(segs[0][1]-segs[0][0])/1e7
-    if pau<0.12: rej["pau_curto"]+=1; continue
-    if len(segs)<2: rej["curto"]+=1; continue
+    if pau<0.12: drop("pau_curto"); continue
+    if len(segs)<2: drop("curto"); continue
     first=(segs[1][1]-segs[1][0])/1e7
-    if first<0.04: rej["primeiro_fonema_curto"]+=1; continue
+    if first<0.04: drop("primeiro_fonema_curto"); continue
     durs=[(b-a)/1e7 for a,b,lab in segs[1:-1] if lab!="pau"]
     if durs and sum(1 for d in durs if d<0.03)/len(durs)>0.20:
-        rej["muitos_fonemas_curtos"]+=1; continue
+        drop("muitos_fonemas_curtos"); continue
     kept.append(mapping[name])
 by_id={r["id"]:r for r in rows}
 root=Element("speak"); root.attrib["xml:lang"]="pt-BR"
