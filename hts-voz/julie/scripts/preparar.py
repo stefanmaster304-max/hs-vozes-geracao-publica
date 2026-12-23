@@ -42,7 +42,7 @@ for i,r in enumerate(rows,1):
         else:
             sr,x=wavfile.read(r["path"])
         if x.ndim>1: x=x[:,0]
-        pad=np.zeros(int(0.40*sr),dtype=x.dtype)
+        pad=np.zeros(int(0.25*sr),dtype=x.dtype)
         wavfile.write(dst,sr,np.concatenate([pad,x,pad]))
 mk=os.path.join(TREINO,"data","Makefile")
 if os.path.exists(mk):
