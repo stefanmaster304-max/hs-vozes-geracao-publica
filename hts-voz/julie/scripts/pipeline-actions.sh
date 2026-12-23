@@ -32,7 +32,8 @@ configure_fn() { chmod +x ./configure ./config.status data/scripts/* 2>/dev/null
   grep -n 'useGV\|ENGIN =' scripts/Config.pm; }
 scp_fn() { (cd data && make scp list); }
 if [ "$PHASE" = "1" ]; then
-  medir_fn() { for s in 0 1 2 3; do
+  medir_fn() { if [ -f $BASE/medicoes.jsonl ] && [ "$(wc -l < $BASE/medicoes.jsonl)" -ge 2201 ]; then echo "medicoes reaproveitadas"; return 0; fi
+    for s in 0 1 2 3; do
       $PY $SCRIPTS/medir.py $s 4 > $BASE/medir-$s.log 2>&1 & done; wait
     n=$(cat $BASE/medicoes*.jsonl | wc -l); echo "medicoes linhas=$n"
     [ "$n" -ge 2201 ]; }
