@@ -1,0 +1,71 @@
+name: john-piloto-corpus
+# Piloto corpus enriquecido John (~400 frases, 4 shards). Mesmo metodo plano B
+# do jardel-corpus; arquivos proprios, nao sobrescreve corpus/treinos.
+# QUANTIDADE e ajustada pelo lancar_piloto_john.py conforme o nº de frases.
+# SOMENTE disparo manual por quem tem escrita no repo.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  gerar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: swap e limpeza
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          sudo fallocate -l 6G /swapfile2 && sudo chmod 600 /swapfile2 && sudo mkswap /swapfile2 && sudo swapon /swapfile2
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/pip
+            VoxCPM2
+          key: julie-voxcpm2-v1
+      - name: deps
+        run: |
+          pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install voxcpm==2.0.3 soundfile huggingface_hub "transformers<5"
+          test -f VoxCPM2/config.json || python -c "from huggingface_hub import snapshot_download; snapshot_download('openbmb/VoxCPM2',local_dir='VoxCPM2')"
+      - name: abrir referencia (criptografada no repo)
+        env:
+          JULIE_REF_PASS: ${{ secrets.JULIE_REF_PASS }}
+        run: |
+          mkdir -p trabalho
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 \
+            -in referencia-jardel.tar.enc -out trabalho/referencia.tar \
+            -pass env:JULIE_REF_PASS
+          tar -xf trabalho/referencia.tar -C trabalho
+          rm -f trabalho/referencia.tar
+      - name: gerar shard piloto plano B
+        env:
+          SHARD: ${{ matrix.shard }}
+          QUANTIDADE: "100"
+          FRASES: "piloto-frases.tsv"
+        run: INICIO=$((SHARD * QUANTIDADE)) python gerar_piloto_john.py
+      - name: fechar saida (criptografada) e apagar claros
+        if: always()
+        env:
+          JULIE_OUT_PASS: ${{ secrets.JULIE_OUT_PASS }}
+        run: |
+          if [ -d saida ]; then
+            tar -cf saida.tar saida
+            openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt \
+              -in saida.tar -out saida.tar.enc -pass env:JULIE_OUT_PASS
+            rm -f saida.tar
+          fi
+          shred -u trabalho/referencia.wav trabalho/referencia.txt 2>/dev/null || true
+          rm -rf saida trabalho
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: john-piloto-corpus-${{ matrix.shard }}
+          path: saida.tar.enc
+          retention-days: 7
