@@ -32,11 +32,11 @@ configure_fn() { chmod +x ./configure ./config.status data/scripts/* 2>/dev/null
   grep -n 'useGV\|ENGIN =' scripts/Config.pm; }
 scp_fn() { (cd data && make scp list); }
 if [ "$PHASE" = "1" ]; then
-  medir_fn() { if [ -f $BASE/medicoes.jsonl ] && [ "$(wc -l < $BASE/medicoes.jsonl)" -ge 2201 ]; then echo "medicoes reaproveitadas"; return 0; fi
+  medir_fn() { ESPERADO=$(( $(wc -l < $BASE/corpus-raw/manifest.tsv) - 1 )); if [ -f $BASE/medicoes.jsonl ] && [ "$(wc -l < $BASE/medicoes.jsonl)" -ge "$ESPERADO" ]; then echo "medicoes reaproveitadas"; return 0; fi
     for s in 0 1 2 3; do
       $PY $SCRIPTS/medir.py $s 4 > $BASE/medir-$s.log 2>&1 & done; wait
     n=$(cat $BASE/medicoes*.jsonl | wc -l); echo "medicoes linhas=$n"
-    [ "$n" -ge 2201 ]; }
+    [ "$n" -ge "$ESPERADO" ]; }
   stage medir medir_fn
   stage selecionar $PY $SCRIPTS/selecionar.py
   stage preparar $PY $SCRIPTS/preparar.py $VOICE
@@ -48,6 +48,7 @@ if [ "$PHASE" = "1" ]; then
   stage segment $PY $VBU segment
   cd ..
   stage alinhar-texto $PY $SCRIPTS/alinhar-texto.py $VOICE
+  $PY -c "import json,sys; s=json.load(open('$BASE/alinhamento-stats.json')); print('alinhamento',s); sys.exit(0 if s['aligned_hours']>=1.5 else 3)" || { echo "HORAS EFETIVAS ABAIXO DE 1.5h - parar antes de treinar"; exit 3; }
   cd treino
   stage cmp $PY $SCRIPTS/compor-cmp.py $PWD
   stage label $PY $VBU label
