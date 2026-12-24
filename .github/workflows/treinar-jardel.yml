@@ -1,0 +1,206 @@
+name: Treinar Jardel plano B HTS (criptografado)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  fase1:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Preparar ambiente
+        run: |
+          pip install -q 'setuptools<81' numpy scipy tqdm pyworld soundfile faster-whisper
+          sudo mkdir -p /home/hatch/workspace
+          sudo ln -sfn "$GITHUB_WORKSPACE/hts-voz" /home/hatch/workspace/hts-voz
+          sudo chown -R runner /home/hatch
+          ln -sfn "$pythonLocation" hts-voz/venv
+          tar -xzf hts-voz/toolchain.tar.gz -C hts-voz/
+          ls hts-voz/toolchain/festival/examples/
+          test -x hts-voz/toolchain/festival/examples/text2utt && echo festival-ok
+      - name: Descriptografar corpus
+        env:
+          JULIE_REF_PASS: ${{ secrets.JULIE_REF_PASS }}
+        run: |
+          cat hts-voz/jardel/corpus.tar.enc.part* > /tmp/corpus.tar.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in /tmp/corpus.tar.enc \
+            -out /tmp/corpus.tar -pass env:JULIE_REF_PASS
+          tar -xf /tmp/corpus.tar -C hts-voz/jardel/
+          ls hts-voz/jardel/corpus-raw | wc -l
+          shred -u /tmp/corpus.tar /tmp/corpus.tar.enc
+      - name: Medir, selecionar e treinar (fase 1)
+        run: bash hts-voz/jardel/scripts/pipeline-actions.sh jardel 1 200
+      - name: Checkpoint criptografado
+        if: always()
+        env:
+          JULIE_OUT_PASS: ${{ secrets.JULIE_OUT_PASS }}
+        run: |
+          tar -czf estado.tar.gz \
+            --exclude='hts-voz/jardel/corpus-raw' \
+            --exclude='hts-voz/jardel/wav-src' \
+            --exclude='hts-voz/jardel/treino/htk' \
+            --exclude='hts-voz/jardel/treino/data/raw' \
+            --exclude='hts-voz/jardel/treino/data/wav' \
+            --exclude='hts-voz/jardel/treino/data/mgc' \
+            --exclude='hts-voz/jardel/treino/data/bap' \
+            hts-voz/jardel
+          openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -in estado.tar.gz \
+            -out estado.tar.gz.enc -pass env:JULIE_OUT_PASS
+          ls -lh estado.tar.gz.enc
+          if [ -f hts-voz/jardel/DONE ]; then
+            tar -czf voz.tar.gz hts-voz/jardel/voz-exportada \
+              hts-voz/jardel/selecao-stats.json hts-voz/jardel/alinhamento-stats.json \
+              hts-voz/jardel/pipeline.log
+            openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -in voz.tar.gz \
+              -out voz.tar.gz.enc -pass env:JULIE_OUT_PASS
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: estado-jardel-planob-1
+          path: estado.tar.gz.enc
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('hts-voz/jardel/DONE') != ''
+        with:
+          name: voz-jardel-planob
+          path: voz.tar.gz.enc
+          retention-days: 30
+          overwrite: true
+  fase2:
+    needs: fase1
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Preparar ambiente
+        run: |
+          pip install -q 'setuptools<81' numpy scipy tqdm pyworld soundfile
+          sudo mkdir -p /home/hatch/workspace
+          sudo ln -sfn "$GITHUB_WORKSPACE/hts-voz" /home/hatch/workspace/hts-voz
+          sudo chown -R runner /home/hatch
+          ln -sfn "$pythonLocation" hts-voz/venv
+          tar -xzf hts-voz/toolchain.tar.gz -C hts-voz/
+      - uses: actions/download-artifact@v4
+        with:
+          name: estado-jardel-planob-1
+          path: estado-dl
+      - name: Restaurar e treinar (fase 2)
+        env:
+          JULIE_OUT_PASS: ${{ secrets.JULIE_OUT_PASS }}
+        run: |
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 \
+            -in estado-dl/estado.tar.gz.enc -out estado.tar.gz -pass env:JULIE_OUT_PASS
+          tar -xzf estado.tar.gz
+          bash hts-voz/jardel/scripts/pipeline-actions.sh jardel 2 300
+      - name: Checkpoint criptografado
+        if: always()
+        env:
+          JULIE_OUT_PASS: ${{ secrets.JULIE_OUT_PASS }}
+        run: |
+          tar -czf estado.tar.gz \
+            --exclude='hts-voz/jardel/corpus-raw' \
+            --exclude='hts-voz/jardel/wav-src' \
+            --exclude='hts-voz/jardel/treino/htk' \
+            --exclude='hts-voz/jardel/treino/data/raw' \
+            --exclude='hts-voz/jardel/treino/data/wav' \
+            --exclude='hts-voz/jardel/treino/data/mgc' \
+            --exclude='hts-voz/jardel/treino/data/bap' \
+            hts-voz/jardel
+          openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -in estado.tar.gz \
+            -out estado.tar.gz.enc -pass env:JULIE_OUT_PASS
+          if [ -f hts-voz/jardel/DONE ]; then
+            tar -czf voz.tar.gz hts-voz/jardel/voz-exportada \
+              hts-voz/jardel/selecao-stats.json hts-voz/jardel/alinhamento-stats.json \
+              hts-voz/jardel/pipeline.log
+            openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -in voz.tar.gz \
+              -out voz.tar.gz.enc -pass env:JULIE_OUT_PASS
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: estado-jardel-planob-2
+          path: estado.tar.gz.enc
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('hts-voz/jardel/DONE') != ''
+        with:
+          name: voz-jardel-planob
+          path: voz.tar.gz.enc
+          retention-days: 30
+          overwrite: true
+  fase3:
+    needs: fase2
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Preparar ambiente
+        run: |
+          pip install -q 'setuptools<81' numpy scipy tqdm pyworld soundfile
+          sudo mkdir -p /home/hatch/workspace
+          sudo ln -sfn "$GITHUB_WORKSPACE/hts-voz" /home/hatch/workspace/hts-voz
+          sudo chown -R runner /home/hatch
+          ln -sfn "$pythonLocation" hts-voz/venv
+          tar -xzf hts-voz/toolchain.tar.gz -C hts-voz/
+      - uses: actions/download-artifact@v4
+        with:
+          name: estado-jardel-planob-2
+          path: estado-dl
+      - name: Restaurar e treinar (fase 3)
+        env:
+          JULIE_OUT_PASS: ${{ secrets.JULIE_OUT_PASS }}
+        run: |
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 \
+            -in estado-dl/estado.tar.gz.enc -out estado.tar.gz -pass env:JULIE_OUT_PASS
+          tar -xzf estado.tar.gz
+          bash hts-voz/jardel/scripts/pipeline-actions.sh jardel 3 300
+      - name: Checkpoint criptografado
+        if: always()
+        env:
+          JULIE_OUT_PASS: ${{ secrets.JULIE_OUT_PASS }}
+        run: |
+          tar -czf estado.tar.gz \
+            --exclude='hts-voz/jardel/corpus-raw' \
+            --exclude='hts-voz/jardel/wav-src' \
+            --exclude='hts-voz/jardel/treino/htk' \
+            --exclude='hts-voz/jardel/treino/data/raw' \
+            --exclude='hts-voz/jardel/treino/data/wav' \
+            --exclude='hts-voz/jardel/treino/data/mgc' \
+            --exclude='hts-voz/jardel/treino/data/bap' \
+            hts-voz/jardel
+          openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -in estado.tar.gz \
+            -out estado.tar.gz.enc -pass env:JULIE_OUT_PASS
+          if [ -f hts-voz/jardel/DONE ]; then
+            tar -czf voz.tar.gz hts-voz/jardel/voz-exportada \
+              hts-voz/jardel/selecao-stats.json hts-voz/jardel/alinhamento-stats.json \
+              hts-voz/jardel/pipeline.log
+            openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -in voz.tar.gz \
+              -out voz.tar.gz.enc -pass env:JULIE_OUT_PASS
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: estado-jardel-planob-3
+          path: estado.tar.gz.enc
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('hts-voz/jardel/DONE') != ''
+        with:
+          name: voz-jardel-planob
+          path: voz.tar.gz.enc
+          retention-days: 30
+          overwrite: true
