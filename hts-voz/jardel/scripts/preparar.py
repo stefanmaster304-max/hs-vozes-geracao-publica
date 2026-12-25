@@ -24,6 +24,7 @@ cfg.update({"text":os.path.join(BASE,"text.ssml"),"test":os.path.join(BASE,"test
  "wavedir":os.path.join(BASE,"wav-src"),"outdir":os.path.join(BASE,"voz-exportada"),
  "use_gv":False,"volume":-24,"speaker":voice,
  "gender":"male",
+ "seg_inc_mix_steps":[2],
  "lower_f0":70,
  "upper_f0":250})
 json.dump(cfg,open(os.path.join(TREINO,"training.cfg"),"w"),indent=2,sort_keys=True)
