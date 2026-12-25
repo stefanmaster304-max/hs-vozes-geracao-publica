@@ -21,8 +21,10 @@ jobs:
           sudo chown -R runner /home/hatch
           ln -sfn "$pythonLocation" hts-voz/venv
           tar -xzf hts-voz/toolchain.tar.gz -C hts-voz/
-          sed -i 's/"250.0","150.0","1000.0"/"250.0","1000.0","100000.0"/g' hts-voz/toolchain/RHVoice/src/scripts/general/voice-building-utils
-          grep -n '100000.0' hts-voz/toolchain/RHVoice/src/scripts/general/voice-building-utils
+          sed -i 's/"250.0","150.0","1000.0"/"1000.0","1000.0","1000000.0"/g; s/"1500","100","5000"/"1500","1000","100000"/g' hts-voz/toolchain/RHVoice/src/scripts/general/voice-building-utils
+          grep -n '1000000.0' hts-voz/toolchain/RHVoice/src/scripts/general/voice-building-utils
+          sed -i "s/'1500 100 5000'/'1500 1000 100000'/" hts-voz/piloto/treino/scripts/Config.pm.in hts-voz/piloto/treino/scripts/Config.pm
+          grep -n 'beam.*=' hts-voz/piloto/treino/scripts/Config.pm.in
           ls hts-voz/toolchain/festival/examples/
           test -x hts-voz/toolchain/festival/examples/text2utt && echo festival-ok
       - name: Descriptografar corpus
@@ -92,8 +94,10 @@ jobs:
           sudo chown -R runner /home/hatch
           ln -sfn "$pythonLocation" hts-voz/venv
           tar -xzf hts-voz/toolchain.tar.gz -C hts-voz/
-          sed -i 's/"250.0","150.0","1000.0"/"250.0","1000.0","100000.0"/g' hts-voz/toolchain/RHVoice/src/scripts/general/voice-building-utils
-          grep -n '100000.0' hts-voz/toolchain/RHVoice/src/scripts/general/voice-building-utils
+          sed -i 's/"250.0","150.0","1000.0"/"1000.0","1000.0","1000000.0"/g; s/"1500","100","5000"/"1500","1000","100000"/g' hts-voz/toolchain/RHVoice/src/scripts/general/voice-building-utils
+          grep -n '1000000.0' hts-voz/toolchain/RHVoice/src/scripts/general/voice-building-utils
+          sed -i "s/'1500 100 5000'/'1500 1000 100000'/" hts-voz/piloto/treino/scripts/Config.pm.in hts-voz/piloto/treino/scripts/Config.pm
+          grep -n 'beam.*=' hts-voz/piloto/treino/scripts/Config.pm.in
       - uses: actions/download-artifact@v4
         with:
           name: estado-jardel-planob-1
@@ -160,8 +164,10 @@ jobs:
           sudo chown -R runner /home/hatch
           ln -sfn "$pythonLocation" hts-voz/venv
           tar -xzf hts-voz/toolchain.tar.gz -C hts-voz/
-          sed -i 's/"250.0","150.0","1000.0"/"250.0","1000.0","100000.0"/g' hts-voz/toolchain/RHVoice/src/scripts/general/voice-building-utils
-          grep -n '100000.0' hts-voz/toolchain/RHVoice/src/scripts/general/voice-building-utils
+          sed -i 's/"250.0","150.0","1000.0"/"1000.0","1000.0","1000000.0"/g; s/"1500","100","5000"/"1500","1000","100000"/g' hts-voz/toolchain/RHVoice/src/scripts/general/voice-building-utils
+          grep -n '1000000.0' hts-voz/toolchain/RHVoice/src/scripts/general/voice-building-utils
+          sed -i "s/'1500 100 5000'/'1500 1000 100000'/" hts-voz/piloto/treino/scripts/Config.pm.in hts-voz/piloto/treino/scripts/Config.pm
+          grep -n 'beam.*=' hts-voz/piloto/treino/scripts/Config.pm.in
       - uses: actions/download-artifact@v4
         with:
           name: estado-jardel-planob-2
