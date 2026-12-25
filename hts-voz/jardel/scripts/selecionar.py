@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Select ~2.0h Julie clips: CER<=0.10, first word intact (anti-cut),
+"""Select ~2.0h Jardel clips: CER<=0.05, phonemes/s<=15, first word intact (anti-cut),
 peak<0.99, 2.5<=dur<=8, F0 175-290, greedy phonetic coverage (Beatriz method)."""
 import csv, collections, glob, json, math, os
 ROOT = "/home/hatch/workspace/hts-voz"; BASE = os.path.join(ROOT, "jardel")
@@ -14,12 +14,13 @@ lines = open(os.path.join(ROOT, "canora", "scripts", "transcricoes.txt"), encodi
 trans = {r["id"]: line.split() for r, line in zip(sorted(all_rows, key=lambda r: r["id"]), lines)}
 cand, rej = [], collections.Counter()
 for r in rows:
-    if r["cer"] > 0.10: rej["cer"] += 1; continue
+    if r["cer"] > 0.05: rej["cer"] += 1; continue
     if not r["primeira_ok"]: rej["primeira_palavra"] += 1; continue
     if r["pico"] >= 0.99: rej["pico"] += 1; continue
     if not (2.5 <= r["duracao_s"] <= 8): rej["duracao"] += 1; continue
     if not (90 <= r["f0_hz"] <= 200): rej["f0"] += 1; continue
     if r["id"] not in trans: rej["sem_transcricao"] += 1; continue
+    if len(trans[r["id"]]) / r["duracao_s"] > 15: rej["ritmo"] += 1; continue
     r = dict(r, phonemes=trans[r["id"]]); cand.append(r)
 print(f"raw {len(rows)} clips {raw_h:.2f}h | filtered {len(cand)} "
       f"{sum(r['duracao_s'] for r in cand)/3600:.2f}h | rejected {dict(rej)}")
